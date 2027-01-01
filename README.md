@@ -115,6 +115,10 @@ Switch in the same repo, so docs, IDs, and history carry over:
 
 `profiles/<name>/profile.conf` (`P_ANALYZE`, `P_TEST`, `P_RUN`, `P_SRC`, `P_TESTDIR`, `P_TEST_GLOB`, `P_FEATURE_ROOT`), optional `CLAUDE.stack.md` (inserted into `CLAUDE.md`), optional `files/` overlay mirroring the target layout (`files/docs/_project_/…` maps to `docs/<slug>/…`).
 
+## Testing the kit
+
+`bash tests/run.sh` (a few seconds) checks the git hook and `traceability.sh`. Run it after changing either; the tests are not installed into projects.
+
 ## Licence
 
 The selection logic in `choose-architecture` is adapted from vudovn/ag-kit, MIT (© 2026 VUDOVN, `.claude/skills/choose-architecture/LICENSE-ag-kit`). Skills marked "Adapted from mattpocock/skills" and the git hook are MIT (© 2026 Matt Pocock, `.claude/skills/LICENSE-mattpocock-skills`).
