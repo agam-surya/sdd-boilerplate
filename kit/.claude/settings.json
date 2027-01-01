@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash({{ANALYZE}}:*)",
+      "Bash({{TEST}}:*)",
+      "Bash(bash scripts/sdd/traceability.sh:*)",
+      "Bash(bash scripts/sdd/forbidden_terms.sh:*)",
+      "Bash(bash scripts/sdd/docs_privacy_scan.sh:*)",
+      "Bash(bash scripts/sdd/context_budget.sh:*)",
+      "Bash(bash scripts/sdd/doc_usage.sh:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)"
+    ],
+    "deny": [
+      "Read(./{{DOCS}}/reference/local/**)",
+      "Read(./**/*.live.json)",
+      "Read(./scripts/sdd/privacy-banned.local.txt)",
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/sdd/context_budget.sh\" --quiet 2>&1 || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/block-dangerous-git.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/sdd/log_doc_read.sh\" 2>/dev/null || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
