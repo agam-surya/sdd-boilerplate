@@ -26,7 +26,7 @@ Questions, explanations, and exploration need no loop — just answer.
 
 ## Skills — invoke them yourself (the user doesn't type slash commands)
 
-`sdd-task` (task/rule ID or feature change) · `new-feature` (start a feature's spec folder) · `choose-architecture` (before the first app code, or when the structure no longer fits) · `verify` (after **any** change to `{{SRC}}/`, `{{TESTDIR}}/`, `docs/`; it decides blind review; `verify gate` when a slice is ready for human review) · `commit` (before any commit/branch/push/PR — always ask first, never merge) · `diagnosing-bugs` (unknown-cause bug) · `grilling` (vague requirement) · `domain-modeling` (a domain term is unclear, conflicts with `GLOSSARY.md`, or is settled) · `to-questionnaire` · `handoff` · `retro` (only when the user reflects on the workflow). Progress summary for a manager → from `git log` in chat, no file.
+`sdd-task` (task/rule ID or feature change) · `new-feature` (start a feature's spec folder) · `choose-architecture` (before the first app code, or when the structure no longer fits) · `verify` (after **any** change to `{{SRC}}/`, `{{TESTDIR}}/`, `docs/`; it decides blind review; `verify gate` when a slice is ready for human review) · `commit` (before any commit/branch/push/PR — always ask first, never merge) · `diagnosing-bugs` (unknown-cause bug) · `grilling` (vague requirement) · `domain-modeling` (a domain term is unclear, conflicts with `GLOSSARY.md`, or is settled) · `orchestrate` (large read-only job over several parts: audit, review, research) · `to-questionnaire` · `handoff` · `retro` (only when the user reflects on the workflow). Progress summary for a manager → from `git log` in chat, no file.
 
 ## Commands
 

@@ -6,12 +6,14 @@
 #   Dart   skip: true | 'reason' on test/group, file-level @Skip
 #   JS/TS  .skip .todo .fixme, xit/xtest/xdescribe, { skip: true }
 #   Python @pytest.mark.skip, @unittest.skip, pytestmark = pytest.mark.skip
+# AUTH_R001 counts as AUTH-R001, for languages where a test is named by its function.
 use strict; use warnings;
 
 my %C = map { $_ => 1 } qw(dart js jsx mjs cjs ts tsx mts cts java kt kts swift go rs cs c cc cpp h m scala groovy php);
 my %HASH = map { $_ => 1 } qw(py rb sh bash ex exs pl yaml yml feature);
 my %HTML = map { $_ => 1 } qw(html htm vue svelte xml);
-my $ID = qr/(?<![A-Za-z0-9-])[A-Z]+-R\d+(?!\d)/;
+my $ID = qr/(?<![A-Za-z0-9-])[A-Z]+[-_]R\d+(?!\d)/;
+sub ids { map { tr/_/-/r } $_[0] =~ /($ID)/g }
 
 sub blank { my $s = shift; $s =~ s/[^\n]/ /g; $s }
 sub mask { my $s = shift; $s =~ s/[^\n]/"/g; $s }    # a string stays visible as "something here"
@@ -121,9 +123,9 @@ while (my $file = <STDIN>) {
     $live =~ s/(<!--.*?(?:-->|\z))/blank($1)/gse;
     $live =~ s{(<script\b[^>]*>)(.*?)(</script>)}{my ($a, $b, $c) = ($1, $2, $3); $a . (c_like($b, 'js'))[0] . $c}gsie;
   }
-  my %live = map { $_ => 1 } $live =~ /($ID)/g;
+  my %live = map { $_ => 1 } ids($live);
   print "LIVE\t$_\n" for sort keys %live;
   my $line = 0; my %dead;
-  for my $l (split /\n/, $src) { $line++; while ($l =~ /($ID)/g) { $dead{$1} //= $line unless $live{$1} } }
+  for my $l (split /\n/, $src) { $line++; for my $id (ids($l)) { $dead{$id} //= $line unless $live{$id} } }
   print "DEAD\t$_\t$file:$dead{$_}\n" for sort keys %dead;
 }

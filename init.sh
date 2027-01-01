@@ -14,23 +14,23 @@
 #   --run <cmd>          Override run command
 #   --src <dir> --testdir <dir> --test-glob <glob> --feature-root <dir>
 #   --force              Overwrite files that already exist in the target
-#   --merge-new          For existing files whose kit version differs, write <file>.sdd-new beside them
-#                        (nothing is overwritten) — use when switching profile, e.g. prototype → flutter
 #   --dry-run            Show what would be written; change nothing
 #
-# Re-running on an installed project only adds missing files (unless --force),
-# so it is safe for pulling new kit files into an older project. With --merge-new, differing
-# existing files also get a <file>.sdd-new copy to merge by hand (or with Claude), then delete.
+# A project that already has the kit is updated, or switched to another profile, with update.sh.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 KIT_VERSION="$(cat "$HERE/VERSION" 2>/dev/null || echo dev)"
+# update.sh needs the release tag as merge base, so an install should match it.
+if [[ -e "$HERE/.git" ]] && ! git -C "$HERE" diff --quiet "v$KIT_VERSION" -- kit profiles init.sh 2>/dev/null; then
+  echo "WARNING: this kit checkout differs from release v$KIT_VERSION; a later update.sh may show extra merges." >&2
+fi
 
 die() { echo "init.sh: $*" >&2; exit 1; }
 [[ $# -ge 1 ]] || die "usage: ./init.sh <target-dir> --name \"My App\" [--profile flutter|generic] (see header)"
 
 TARGET="$1"; shift
-NAME="" SLUG="" PACKAGE="" PROFILE="flutter" FORCE=0 DRY=0 MERGE=0
+NAME="" SLUG="" PACKAGE="" PROFILE="flutter" FORCE=0 DRY=0
 O_ANALYZE="" O_TEST="" O_RUN="" O_SRC="" O_TESTDIR="" O_TEST_GLOB="" O_FEATURE_ROOT=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -46,16 +46,15 @@ while [[ $# -gt 0 ]]; do
     --test-glob) O_TEST_GLOB="$2"; shift 2 ;;
     --feature-root) O_FEATURE_ROOT="$2"; shift 2 ;;
     --force) FORCE=1; shift ;;
-    --merge-new) MERGE=1; shift ;;
     --dry-run) DRY=1; shift ;;
     *) die "unknown option: $1" ;;
   esac
 done
 [[ -n "$NAME" ]] || die "--name is required"
 [[ -d "$HERE/profiles/$PROFILE" ]] || die "unknown profile '$PROFILE' (have: $(ls "$HERE/profiles" | tr '\n' ' '))"
-[[ "$FORCE" -eq 1 && "$MERGE" -eq 1 ]] && die "--force and --merge-new exclude each other"
 [[ -d "$TARGET" ]] || die "target '$TARGET' does not exist (create the project first, e.g. flutter create; for --profile prototype: mkdir + git init)"
 TARGET="$(cd "$TARGET" && pwd)"
+[[ ! -f "$TARGET/.sdd-kit" || "$FORCE" -eq 1 ]] || die "the kit is already installed there; use: $HERE/update.sh '$TARGET' [--check] [--profile <p>]"
 
 [[ -n "$SLUG" ]] || SLUG="$(printf '%s' "$NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')"
 [[ "$SLUG" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "invalid slug '$SLUG'"
@@ -116,22 +115,12 @@ GITIGNORE_TMP="$(mktemp "${TMPDIR:-/tmp}/sdd-gitignore.XXXXXX")"
 mv "$GITIGNORE_BLOCK" "$GITIGNORE_TMP"
 
 # 4. Copy into the target.
-written=0 skipped=0 merged=0
-SKIPPED_LIST="" MERGE_LIST=""
+written=0 skipped=0
+SKIPPED_LIST=""
 while IFS= read -r -d '' src; do
   rel="${src#"$STAGE"/}"
   dst="$TARGET/$rel"
   if [[ -e "$dst" && "$FORCE" -eq 0 ]]; then
-    # Project-owned docs (decisions, product, design, glossary, specs…) are never offered for merge.
-    kit_owned=1
-    case "$rel" in
-      "docs/$SLUG/engineering.md"|"docs/$SLUG/testing.md"|"docs/$SLUG/templates/"*) ;;
-      "docs/$SLUG/"*) kit_owned=0 ;;
-    esac
-    if [[ "$MERGE" -eq 1 && "$kit_owned" -eq 1 ]] && ! cmp -s "$src" "$dst"; then
-      [[ "$DRY" -eq 1 ]] && echo "would write $rel.sdd-new" || cp "$src" "$dst.sdd-new"
-      merged=$((merged + 1)); MERGE_LIST+="  $rel.sdd-new"$'\n'; continue
-    fi
     skipped=$((skipped + 1)); SKIPPED_LIST+="  $rel"$'\n'; continue
   fi
   if [[ "$DRY" -eq 1 ]]; then
@@ -150,8 +139,12 @@ if [[ "$DRY" -eq 0 ]]; then
     { echo; cat "$GITIGNORE_TMP"; } >> "$TARGET/.gitignore"
     echo "appended sdd-kit block to .gitignore"
   fi
-  PREV_PROFILE="$(sed -n 's/^profile=//p' "$TARGET/.sdd-kit" 2>/dev/null || true)"
-  printf 'version=%s\nprofile=%s\nslug=%s\ninstalled=%s\n' "$KIT_VERSION" "$PROFILE" "$SLUG" "$S_DATE" > "$TARGET/.sdd-kit"
+  {
+    printf 'version=%s\nprofile=%s\nslug=%s\ninstalled=%s\n' "$KIT_VERSION" "$PROFILE" "$SLUG" "$S_DATE"
+    # update.sh renders the kit again with these.
+    printf 'name=%s\npackage=%s\nanalyze=%s\ntest=%s\nrun=%s\n' "$NAME" "$PACKAGE" "$S_ANALYZE" "$S_TEST" "$S_RUN"
+    printf 'src=%s\ntestdir=%s\ntest_glob=%s\nfeature_root=%s\n' "$S_SRC" "$S_TESTDIR" "$S_TEST_GLOB" "$S_FEATURE_ROOT"
+  } > "$TARGET/.sdd-kit"
 fi
 rm -f "$GITIGNORE_TMP"
 
@@ -159,10 +152,6 @@ echo "---"
 echo "sdd-kit $KIT_VERSION ($PROFILE) → $TARGET"
 echo "written: $written  skipped (already exist): $skipped"
 [[ -n "$SKIPPED_LIST" ]] && { echo "skipped files (use --force to overwrite, or merge by hand):"; printf '%s' "$SKIPPED_LIST"; }
-if [[ -n "$MERGE_LIST" ]]; then
-  echo "kit versions to merge ($merged) — merge each into its file, then delete the .sdd-new:"; printf '%s' "$MERGE_LIST"
-fi
-[[ -n "${PREV_PROFILE:-}" && "$PREV_PROFILE" != "$PROFILE" ]] && echo "profile switched: $PREV_PROFILE → $PROFILE (README §Two phases)"
 cat <<EOF
 
 Next steps:

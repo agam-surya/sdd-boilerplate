@@ -10,6 +10,6 @@ scripts/sdd/privacy-banned.local.txt
 .claude/settings.local.json
 .claude/doc-usage.log
 .claude/worktrees/
-# Kit merge copies from init.sh --merge-new (merge, then delete)
+# Conflicts left by the kit's update.sh (merge, then delete)
 *.sdd-new
 # <<< sdd-kit

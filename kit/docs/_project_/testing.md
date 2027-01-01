@@ -3,7 +3,7 @@
 ## 1. Principles
 
 1. Tests first (red), then implementation (green), in the **same task**.
-2. Test names carry the rule or scenario ID: `test('AUTH-R004.S2 rejects an expired code', ...)`.
+2. Test names carry the rule or scenario ID: `test('AUTH-R004.S2 rejects an expired code', ...)`. In Python: `def test_AUTH_R004_S2_rejects_an_expired_code()`.
 3. Rules `ready` or `done` with priority MUST need an ID'd test (traceability). An ID in a comment or in an unconditionally skipped test (Dart, JS/TS, Python) doesn't count.
 4. `blocked(Q-nnn)` / `proposed` / `removed` rules need no test.
 5. No separate "add tests after implementation" task — those produce tautological tests.

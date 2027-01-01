@@ -3,7 +3,7 @@
 set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 for tool in git jq perl rg; do command -v "$tool" >/dev/null || { echo "ERROR: $tool not found" >&2; exit 2; }; done
-bash hook_test.sh & a=$!
-bash traceability_test.sh & b=$!
-rc=0; wait "$a" || rc=1; wait "$b" || rc=1
+pids=() rc=0
+for t in *_test.sh; do bash "$t" & pids+=($!); done
+for p in "${pids[@]}"; do wait "$p" || rc=1; done
 exit "$rc"

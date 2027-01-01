@@ -19,7 +19,7 @@ mkdir my_app && cd my_app && git init
   --analyze "npm run lint" --test "npx jest" --src src --test-glob "*.test.ts"
 ```
 
-Options: `--slug` (docs folder, default from name), `--package`, `--feature-root`, `--testdir`, `--run`, `--force`, `--merge-new` (differing kit-owned files get a `.sdd-new` copy; for a profile switch), `--dry-run`. Requires `bash`, `perl`, `rg` (ripgrep), `jq`.
+Options: `--slug` (docs folder, default from name), `--package`, `--feature-root`, `--testdir`, `--run`, `--force`, `--dry-run`. Requires `bash`, `perl`, `rg` (ripgrep), `jq`.
 
 Then:
 
@@ -35,8 +35,9 @@ Then:
 | `CLAUDE.md` | modes (Full / Hemat), skill triggers, commands | every session |
 | `docs/<slug>/constitution.md` | non-negotiable rules (docs, architecture, security, UI, quality) | every session (`@import`) |
 | `docs/<slug>/` | DECISIONS (D/Q), GLOSSARY (domain terms), product, architecture, engineering, testing, DESIGN, roadmap, backlogs (TD/GR/CQ), logs, `specs/`, `contracts/`, `templates/` | on demand, by ID |
-| `.claude/skills/` | `sdd-task`, `new-feature`, `choose-architecture`, `verify`, `blind-review`, `commit`, `grilling`, `domain-modeling`, `to-questionnaire`, `diagnosing-bugs`, `handoff`, `retro` | when triggered |
+| `.claude/skills/` | `sdd-task`, `new-feature`, `choose-architecture`, `verify`, `blind-review`, `commit`, `grilling`, `domain-modeling`, `to-questionnaire`, `diagnosing-bugs`, `orchestrate`, `handoff`, `retro` | when triggered |
 | `.claude/agents/blind-reviewer.md` | isolated reviewer with no implementation history | via `blind-review` |
+| `.claude/agents/scout.md` | read-only worker for parallel audits, reviews, and research | via `orchestrate` |
 | `.claude/hooks/block-dangerous-git.sh` | hard-blocks reset --hard, force push, push to protected branches, commit on `main`, … | every Bash call |
 | `.claude/settings.json` | permissions (allow gates, deny secrets/live data), 3 hooks | — |
 | `scripts/sdd/` | gates: `traceability` (+ draft-only `ready` rules), `forbidden_terms`, `docs_privacy_scan`, `context_budget`, `doc_usage` (+ `log_doc_read` hook); settings in `sdd.conf` | — |
@@ -76,7 +77,7 @@ No architecture is assumed. `choose-architecture` weighs the product's facts, re
 
 Options, each with best practices in `references/`: MVVM, Clean Architecture, feature-based components, simple layered, vertical slice, hexagonal, pipeline; for backends also modular monolith, microservices, event-driven.
 
-The structure text that the kit installs (`engineering.md`, Flutter's `feature-architecture` and `di` rules) is the Clean Architecture version, used unchanged when Clean is chosen. After choosing another one, don't accept the Clean text back from a `.sdd-new` copy, and don't re-run `init.sh --force`.
+The structure text that the kit installs (`engineering.md`, Flutter's `feature-architecture` and `di` rules) is the Clean Architecture version, used unchanged when Clean is chosen. After choosing another one, `update.sh` keeps your version and only merges later kit changes into it; don't run `init.sh --force`.
 
 ## Two phases
 
@@ -93,8 +94,8 @@ grilling → specs → prototype (Claude artifact)      sdd-task: tests first �
 Switch in the same repo, so docs, IDs, and history carry over:
 
 1. Create the app with its tool (`flutter create .`).
-2. `init.sh . --name "My App" --slug <same slug> --profile flutter --merge-new` — adds new files; kit-owned files that differ (`CLAUDE.md`, `sdd.conf`, `settings.json`, `engineering.md`, `testing.md`, templates) get a `.sdd-new` copy. Project docs (decisions, product, design, glossary, specs) are never touched.
-3. Merge each `.sdd-new` (Claude can do it), delete the copies, and keep `prototype/` as the visual reference. Later releases go through the prototype again first.
+2. Commit, then `/path/to/sdd-boilerplate/update.sh . --profile flutter` (add `--check` first for a preview). Project docs (decisions, product, design, glossary, specs) are never touched; the prototype skill and rule stay.
+3. Merge any `.sdd-new` (Claude can do it), delete the copies, and keep `prototype/` as the visual reference. Later releases go through the prototype again first.
 
 ## Customising per project
 
@@ -106,10 +107,23 @@ Switch in the same repo, so docs, IDs, and history carry over:
 | Commit scopes | `.claude/skills/commit/SKILL.md` |
 | Stack commands | `CLAUDE.md` §Commands + `.claude/settings.json` allow list |
 
-## Updating
+## Updating a project
 
-- **Kit → old project:** re-run `init.sh` on it; only missing files are added (existing ones are listed as skipped — merge those by hand or use `--force` on a clean tree and review `git diff`, or `--merge-new` to get `.sdd-new` copies of the kit-owned ones that differ).
-- **Project → kit:** when a project improves the workflow (a retro idea accepted), port the generic part here, bump `VERSION`, and note it in the commit message. Project facts never come back into the kit.
+```bash
+cd /path/to/sdd-boilerplate && git pull --tags
+./update.sh /path/to/project --check     # preview: changelog + what happens to each file
+./update.sh /path/to/project             # apply, then review with git diff and commit
+```
+
+Each file is merged three ways between the installed kit version, the project, and the new version. What only the kit changed is updated, what only the project changed stays, and a real conflict leaves your file alone with a `.sdd-new` beside it. Files to be changed must be committed first, so `git checkout` is the undo. `.sdd-kit` records the version and the install options; commit it.
+
+**Project → kit:** when a project improves the workflow (a retro idea accepted), port the generic part here and release it. Project facts never come back into the kit.
+
+## Releasing the kit
+
+1. Add a `CHANGELOG.md` entry (with `Action:` when projects must do something) and set `VERSION` to the same number.
+2. `bash tests/run.sh` — it also fails when released files changed without a new version.
+3. Commit, tag `v<version>`, push both (`git push --follow-tags` needs an annotated tag: `git tag -a v1.2.0 -m v1.2.0`). Never move a published tag: projects use it as their merge base.
 
 ## Adding a profile
 
@@ -117,7 +131,7 @@ Switch in the same repo, so docs, IDs, and history carry over:
 
 ## Testing the kit
 
-`bash tests/run.sh` (a few seconds) checks the git hook and `traceability.sh`. Run it after changing either; the tests are not installed into projects.
+`bash tests/run.sh` (a few seconds) checks the git hook, `traceability.sh`, `update.sh`, and the version. Run it after every change; the tests are not installed into projects.
 
 ## Licence
 

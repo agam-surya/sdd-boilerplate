@@ -64,6 +64,6 @@ A release's design is ready for the app phase when all hold:
 Then record `D-nnn — Prototype <slug> @ <version> is the design truth for release <n>`, mark the release's specs as design-complete in `roadmap.md`, and tell the user the app-phase switch:
 
 1. In the same repo: create the app with its tool (e.g. `flutter create .`).
-2. `<kit>/init.sh . --name "{{PROJECT}}" --slug <same slug> --profile <app profile> --merge-new`: new files are added; kit-owned files that differ (`CLAUDE.md`, `sdd.conf`, `settings.json`, `engineering.md`, `testing.md`, templates) get a `.sdd-new` copy. Project docs are never touched.
-3. Merge each `.sdd-new` into its file (keep the project summary, decisions, and settings), delete the copy, keep `{{SRC}}/` as the visual reference. In `sdd.conf`, `SRC_DIR`/`TEST_DIR`/`TEST_GLOB` take the app's values; the prototype stays outside the app's gates.
+2. Commit, then `<kit>/update.sh . --profile <app profile>` (preview with `--check`). Kit files are merged with the project's edits and take the app's commands and folders; project docs are never touched, and this skill stays.
+3. Merge each `.sdd-new` into its file (keep the project summary, decisions, and settings) and delete the copy. Keep `{{SRC}}/` as the visual reference; it stays outside the app's gates.
 4. From now on `sdd-task` builds the app from `ready` rules, and its UI step reads the approved screen in `{{SRC}}/` by ID. Prototype changes for later releases keep using this skill.

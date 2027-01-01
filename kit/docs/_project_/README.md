@@ -23,6 +23,7 @@ Principle: **one fact, one home** (constitution §1.1).
 | Cross-feature backlog (`TD-nn`) / long-term guardrails (`GR-nn`) / quality findings (`CQ-nn`)? | `todo.md` / `guardrails.md` / `code-quality.md` |
 | Docs found wrong vs code? | `doc-feedback.md` |
 | Workflow signals, assumptions, declined ideas? | `workflow-signals.md` (read during a retro only) |
+| What did parallel agents cost and return? | `orchestration-log.md` (read during a retro only) |
 | Live captures (never committed) | `reference/local/` |
 
 ## Feature workflow
