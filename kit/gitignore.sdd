@@ -1,0 +1,15 @@
+# >>> sdd-kit
+# Secrets and live data — never committed (constitution §4).
+.env
+.env.*
+**/*.live.json
+{{DOCS}}/reference/local/**
+!{{DOCS}}/reference/local/README.md
+scripts/sdd/privacy-banned.local.txt
+# Claude Code local files
+.claude/settings.local.json
+.claude/doc-usage.log
+.claude/worktrees/
+# Kit merge copies from init.sh --merge-new (merge, then delete)
+*.sdd-new
+# <<< sdd-kit
