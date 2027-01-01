@@ -17,6 +17,8 @@
 #   only the project changed it → left alone
 #   both changed it             → merged; on a conflict the file is left alone and
 #                                 <file>.sdd-new holds the merge with conflict markers
+# A file listed as `keep=<path>` in .sdd-kit is the project's own version: kit changes to it are only
+# reported. To let the kit update it again, merge the kit's text into it and delete the line.
 # Project-owned docs (decisions, product, specs, …) are never changed.
 set -euo pipefail
 
@@ -121,6 +123,8 @@ kit_owned() {
   esac
 }
 
+kept() { grep -qxF "keep=$1" "$META"; }
+
 # --- plan: one line per file, "<action> <path>"
 PLAN="$WORK/plan"; : > "$PLAN"
 while IFS= read -r f; do
@@ -129,7 +133,7 @@ while IFS= read -r f; do
   b="$BASE/$f" n="$NEW/$f"
   if [[ ! -e "$n" ]]; then
     # Gone from the kit. After a profile switch the old profile's files stay.
-    [[ -e "$ours" && "$PROFILE" == "$NEW_PROFILE" ]] && kit_owned "$f" || continue
+    [[ -e "$ours" && "$PROFILE" == "$NEW_PROFILE" ]] && kit_owned "$f" && ! kept "$f" || continue
     if cmp -s "$ours" "$b"; then echo "remove $f"; else echo "orphan $f"; fi
   elif [[ ! -e "$ours" ]]; then
     if [[ -e "$b" ]]; then echo "absent $f"; else echo "add $f"; fi
@@ -137,6 +141,7 @@ while IFS= read -r f; do
     [[ -e "$b" ]] && cmp -s "$b" "$n" || echo "starter $f"
   elif cmp -s "$ours" "$n"; then :
   elif [[ -e "$b" ]] && cmp -s "$b" "$n"; then :
+  elif kept "$f"; then echo "kept $f"
   elif [[ -e "$b" ]] && cmp -s "$ours" "$b"; then echo "replace $f"
   else
     mkdir -p "$(dirname "$OUT/$f")"; base="$b"; [[ -e "$b" ]] || base=/dev/null
@@ -158,6 +163,11 @@ show add "New files:"
 show replace "Updated (the project had not changed them):"
 show merge "Merged with the project's edits:"
 show conflict "CONFLICT (your file is left alone; merge <file>.sdd-new by hand):"
+show kept "Your own version is kept (keep= in .sdd-kit), but the kit changed its version:"
+if [[ -n "$(of kept)" ]]; then
+  echo; echo "  What the kit changed there:"
+  while IFS= read -r f; do diff -u -L "kit $FROM" -L "kit $TO  $f" "$BASE/$f" "$NEW/$f" 2>/dev/null | sed 's/^/    /' || true; done <<<"$(of kept)"
+fi
 show remove "Removed (no longer in the kit, unchanged here):"
 show orphan "No longer in the kit, but changed here, so kept:"
 show absent "Deleted in this project, so not restored:"
@@ -197,8 +207,16 @@ chmod +x "$TARGET"/scripts/sdd/*.sh "$TARGET"/.claude/hooks/*.sh 2>/dev/null || 
 # The new render's .sdd-kit holds version, profile, and options; keep the first install date.
 installed="$(meta installed)"
 sed "s/^installed=.*/installed=${installed:-unknown}/" "$NEW/.sdd-kit" > "$WORK/meta"
+keep="$(grep '^keep=' "$META" || true)"
 grep -q '^name=' "$WORK/meta" || sed -n '/^name=/,$p' "$META" >> "$WORK/meta"
-{ cat "$WORK/meta"; echo "updated=$(date +%Y-%m-%d)"; } > "$META"
+{
+  grep -v '^keep=' "$WORK/meta"; echo "updated=$(date +%Y-%m-%d)"
+  # A kept file that now equals the kit's version follows the kit again.
+  while IFS= read -r k; do
+    [[ -z "$k" ]] || cmp -s "$TARGET/${k#keep=}" "$NEW/${k#keep=}" || echo "$k"
+  done <<<"$keep"
+} > "$WORK/meta2"
+cat "$WORK/meta2" > "$META"
 
 echo
 echo "Done. Next:"

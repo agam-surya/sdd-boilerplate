@@ -112,6 +112,23 @@ ok "switch: old profile's skill stays" test -f "$C/.claude/skills/prototype/SKIL
 ok "switch: decisions kept" has "$C/docs/app/DECISIONS.md" 'D-009 mine'
 ok "switch: profile recorded" has "$C/.sdd-kit" 'profile=flutter'
 
+# --- a project that had its own workflow files before the kit
+E="$TMP/e"; mkdir -p "$E/docs/app" "$E/scripts/sdd"; git init -q "$E"
+echo 'konstitusi kami' > "$E/docs/app/constitution.md"; echo 'panduan kami' > "$E/CLAUDE.md"; echo 'keputusan' > "$E/docs/app/DECISIONS.md"
+cp "$TMP/k70/kit/scripts/sdd/_lib.sh" "$E/scripts/sdd/"
+bash "$TMP/k70/init.sh" "$E" --name E --slug app >/dev/null 2>&1; commit "$E"
+ok "adopt: own files stay" has "$E/docs/app/constitution.md" 'konstitusi kami'
+ok "adopt: differing kit file is kept" has "$E/.sdd-kit" 'keep=docs/app/constitution.md'
+no "adopt: identical file is not kept" has "$E/.sdd-kit" 'keep=scripts/sdd/_lib.sh'
+no "adopt: project doc needs no keep" has "$E/.sdd-kit" 'keep=docs/app/DECISIONS.md'
+bash "$K/update.sh" "$E" > "$TMP/e.txt" 2>&1
+ok "adopt: update runs" has "$E/.sdd-kit" 'version=7.1.0'
+ok "adopt: kept file untouched" test "$(cat "$E/docs/app/constitution.md")" = 'konstitusi kami'
+ok "adopt: kit change is shown" has "$TMP/e.txt" '+kit line 7.1'
+ok "adopt: no conflict copies" test -z "$(find "$E" -name '*.sdd-new')"
+ok "adopt: other files updated" has "$E/scripts/sdd/_lib.sh" '# kit 7.1'
+ok "adopt: keep survives the update" has "$E/.sdd-kit" 'keep=docs/app/constitution.md'
+
 # --- errors
 project d generic; sed -i.bak 's/^version=.*/version=6.6.6/' "$TMP/d/.sdd-kit"
 bash "$K/update.sh" "$TMP/d" > "$TMP/d.txt" 2>&1

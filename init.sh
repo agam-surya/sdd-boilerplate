@@ -8,7 +8,7 @@
 #   --name <text>        Project display name (required)
 #   --slug <slug>        Docs folder name: docs/<slug> (default: name, lowercase, dashes)
 #   --package <name>     Code package name (default: slug with underscores) — Flutter: pubspec `name`
-#   --profile <p>        flutter (default) | generic | prototype (Design phase: HTML prototype as a Claude artifact)
+#   --profile <p>        generic (default) | flutter | prototype (Design phase: HTML prototype as a Claude artifact)
 #   --analyze <cmd>      Override analyze command      (e.g. "npm run lint")
 #   --test <cmd>         Override scoped test command  (e.g. "npx jest")
 #   --run <cmd>          Override run command
@@ -16,6 +16,8 @@
 #   --force              Overwrite files that already exist in the target
 #   --dry-run            Show what would be written; change nothing
 #
+# In a project that already has some of these files, yours stay. The ones that differ are listed as
+# `keep=` in .sdd-kit: update.sh then reports kit changes to them instead of merging.
 # A project that already has the kit is updated, or switched to another profile, with update.sh.
 set -euo pipefail
 
@@ -27,10 +29,10 @@ if [[ -e "$HERE/.git" ]] && ! git -C "$HERE" diff --quiet "v$KIT_VERSION" -- kit
 fi
 
 die() { echo "init.sh: $*" >&2; exit 1; }
-[[ $# -ge 1 ]] || die "usage: ./init.sh <target-dir> --name \"My App\" [--profile flutter|generic] (see header)"
+[[ $# -ge 1 ]] || die "usage: ./init.sh <target-dir> --name \"My App\" [--profile generic|flutter|prototype] (see header)"
 
 TARGET="$1"; shift
-NAME="" SLUG="" PACKAGE="" PROFILE="flutter" FORCE=0 DRY=0
+NAME="" SLUG="" PACKAGE="" PROFILE="generic" FORCE=0 DRY=0
 O_ANALYZE="" O_TEST="" O_RUN="" O_SRC="" O_TESTDIR="" O_TEST_GLOB="" O_FEATURE_ROOT=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -116,11 +118,18 @@ mv "$GITIGNORE_BLOCK" "$GITIGNORE_TMP"
 
 # 4. Copy into the target.
 written=0 skipped=0
-SKIPPED_LIST=""
+SKIPPED_LIST="" KEEP_LIST=""
 while IFS= read -r -d '' src; do
   rel="${src#"$STAGE"/}"
   dst="$TARGET/$rel"
   if [[ -e "$dst" && "$FORCE" -eq 0 ]]; then
+    case "$rel" in
+      .gitignore) ;;
+      "docs/$SLUG/"constitution.md|"docs/$SLUG/"engineering.md|"docs/$SLUG/"testing.md|"docs/$SLUG/"README.md) cmp -s "$src" "$dst" || KEEP_LIST+="keep=$rel"$'\n' ;;
+      "docs/$SLUG/templates/"*|"docs/$SLUG/contracts/README.md"|"docs/$SLUG/reference/local/README.md") cmp -s "$src" "$dst" || KEEP_LIST+="keep=$rel"$'\n' ;;
+      "docs/$SLUG/"*) ;;
+      *) cmp -s "$src" "$dst" || KEEP_LIST+="keep=$rel"$'\n' ;;
+    esac
     skipped=$((skipped + 1)); SKIPPED_LIST+="  $rel"$'\n'; continue
   fi
   if [[ "$DRY" -eq 1 ]]; then
@@ -144,6 +153,7 @@ if [[ "$DRY" -eq 0 ]]; then
     # update.sh renders the kit again with these.
     printf 'name=%s\npackage=%s\nanalyze=%s\ntest=%s\nrun=%s\n' "$NAME" "$PACKAGE" "$S_ANALYZE" "$S_TEST" "$S_RUN"
     printf 'src=%s\ntestdir=%s\ntest_glob=%s\nfeature_root=%s\n' "$S_SRC" "$S_TESTDIR" "$S_TEST_GLOB" "$S_FEATURE_ROOT"
+    printf '%s' "$KEEP_LIST" | sort
   } > "$TARGET/.sdd-kit"
 fi
 rm -f "$GITIGNORE_TMP"
@@ -151,7 +161,7 @@ rm -f "$GITIGNORE_TMP"
 echo "---"
 echo "sdd-kit $KIT_VERSION ($PROFILE) → $TARGET"
 echo "written: $written  skipped (already exist): $skipped"
-[[ -n "$SKIPPED_LIST" ]] && { echo "skipped files (use --force to overwrite, or merge by hand):"; printf '%s' "$SKIPPED_LIST"; }
+[[ -n "$SKIPPED_LIST" ]] && { echo "your files, left as they are (kit files that differ are keep= in .sdd-kit):"; printf '%s' "$SKIPPED_LIST"; }
 cat <<EOF
 
 Next steps:

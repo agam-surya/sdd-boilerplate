@@ -8,6 +8,13 @@ Versions follow SemVer, seen from a project that uses the kit:
 
 `Action:` marks what a project should do after updating. `update.sh` shows the entries between the installed and the new version.
 
+## 1.3.0
+
+- A project that had its own workflow files before the kit can now follow it: `init.sh` leaves those files alone and lists them as `keep=` in `.sdd-kit`; `update.sh` shows what the kit changed there instead of merging.
+- `init.sh` installs the `generic` profile by default instead of `flutter`. Installed projects are not affected.
+- Action: pass `--profile flutter` when you install the kit into a new Flutter project.
+- The kit has an MIT licence, and the README is rewritten for new users.
+
 ## 1.2.0
 
 - New `orchestrate` skill and `scout` agent: split read-only work (audit, review, research) over a few parallel agents, with small task packets and a cost log (`orchestration-log.md`).
